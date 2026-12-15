@@ -13,13 +13,19 @@
 
 ```bash
 npm install
-npm run build   # tsc 컴파일 + data/products/*.json을 dist로 복사
+npm run build   # dist 정리 → tsc 컴파일(서버 코드만) + data/products/*.json을 dist로 복사
+npm test         # 데이터 스키마 / 툴 동작 / ingest 파서 테스트
+npm run typecheck # 스크립트·테스트까지 포함한 타입 검사
 npm start        # http://localhost:3000/mcp 에서 대기
 ```
 
 개발 중엔 `npm run dev` (tsx watch, 파일 저장 시 자동 재시작).
 
-헬스체크: `curl http://localhost:3000/health` → `{"status":"ok"}`
+서버는 시작할 때 `data/products/*.json`을 zod로 검증하고, 하나라도 이상하면 기동하지 않는다.
+선택: `ALLOWED_HOSTS=도메인1,도메인2` 로 Host 헤더를 제한할 수 있다 (기본은 제한 없음 - Render 헬스체크
+Host를 확인하기 전에는 켜지 말 것, 잘못 켜면 헬스체크가 403으로 실패함).
+
+헬스체크: `curl http://localhost:3000/health` → `{"status":"ok","products":14}` (제품 데이터 로딩 실패 시 503)
 
 ## 2. 구조
 
@@ -32,6 +38,9 @@ src/
   lib/liveData.ts        # 가격/리뷰 실시간 조회 - 현재 항상 null 반환하는 스텁 (§3 참고)
   data/schema.ts          # 제품 스펙 타입 정의
   data/products/*.json    # 카테고리별 큐레이션 데이터 (milk, water, canned-ham, tofu, tuna-can)
+  data/staging/*.draft.json # ingest 초안 (검수 전, 서버가 읽지 않음)
+  scripts/ingestFoodSafetyKorea.ts # 식약처 API 수집 (로컬 전용, 운영 빌드 제외)
+  tests/*.test.ts        # node:test 테스트 (npm test)
 ```
 
 ## 3. 지금 상태에서 "가짜"/"미완성"인 부분 (중요)
@@ -45,12 +54,18 @@ src/
   써도 되는지 불명확, 이 세 가지 때문에 사람이 직접 판단해서 가입해야 해서 일단 보류했다.
   11번가 OpenAPI도 찾아봤지만 셀러 전용 문서만 확인됨. 楽天市場(JP) 연동은 애초에 코드도 없음.
   자세한 내용/재검토 방법은 `lib/liveData.ts` 상단 주석 참고.
-- **참치캔·두부 데이터에서 포화지방산/트랜스지방산 필드는 의도적으로 뺐다.** 식약처 API 원본 값이
+- **포화지방산/트랜스지방산 필드(AMT_NUM23/24)는 의도적으로 뺐다.** 참치캔에서 식약처 API 값이
   같은 제품 총 지방 함량보다 3~6배 커서(예: 지방 15g인데 포화지방산 50g) 필드 매핑 오류 또는
-  원본 데이터 오류로 의심됨. 두부 카테고리 4개 제품 전부와 참치캔 4개 제품 전부에서 동일하게
-  나타난 문제라 우연이 아니라 이 API 필드(AMT_NUM23/24) 자체의 구조적 문제로 보임 - 반면 우유/
-  생수/통조림햄에서는 이 문제가 없었음. 공식 문서로 AMT_NUM23/24 정의를 재확인하기 전까지 이
-  두 필드는 절대 쓰지 말 것. (PlayMCP 테스트 중 발견: 2026-08-25)
+  원본 데이터 오류로 의심됨. 저장된 staging 초안 기준으로 포화지방이 총지방보다 큰 레코드는
+  참치캔 187/200, 계란 18/20, 두부 7/200건이다 (2026-12-16 재계산). 반면 현재 운영 데이터의
+  두부 4개 제품은 원본 값에 모순이 없었다(포화지방산 0.00). 그래도 매핑이 미확인이라 두부에서도
+  이 두 필드는 쓰지 않는다. 공식 문서로 AMT_NUM23/24 정의를 재확인하기 전까지 이 두 필드는
+  절대 쓰지 말 것. ingest 스크립트도 이 두 필드를 더 이상 변환하지 않는다.
+- **데이터 검증 상태**: 운영 제품 14건 중 13건이 `needsVerification: true`이고, 3건
+  (jp-milk-meiji-oishii, kr-milk-seoul-milk, kr-water-icis)은 출처가 없다. 출처 없는 제품의
+  단정적 값(원산지 등)은 `[출처 없음·미확인]` 노트로 옮겨 두었다. 서버는 시작할 때 모든 제품
+  JSON을 zod로 검증하며(`needsVerification:false`인데 sources가 비면 기동 실패), search/compare
+  응답에는 `dataStatus`(verified / unverified / unverified_no_sources)가 붙는다.
 - **egg(계란) 카테고리는 아직 없다.** `data/staging/egg.draft.json`은 식약처 API에 "계란"으로
   검색해서 나온 20건 전부 계란쿠키/계란과자/구운계란 등 가공식품이었고, 마트에서 파는 생란(달걀
   한 판) 제품이 하나도 없어서 검수 결과 전부 버렸다. 다시 수집하려면 검색어를 "달걀"로 바꾸거나
@@ -84,7 +99,7 @@ src/
 cp .env.example .env
 
 # 4. 카테고리별로 수집 (검색어, 우리 카테고리id) - .env가 자동으로 읽혀서 이렇게만 하면 됨
-npm run ingest -- 우유 milk
+npm run ingest -- 우유 milk   # 같은 카테고리 초안이 이미 있으면 중단됨. 덮어쓰려면 맨 끝에 --force
 ```
 
 결과는 `src/data/products/`가 아니라 **`src/data/staging/milk.draft.json`에 초안으로만 저장**돼.
@@ -96,14 +111,17 @@ npm run ingest -- 우유 milk
 정리된 항목만 `src/data/products/milk.json`으로 옮겨 담을 것. 이 스크립트는 영양정보 초안을
 빠르게 만들어주는 용도지, 검수를 대신해주지 않음.
 
-> **검증 관련 투명하게 밝힘**: 이 API 스펙(Base URL `apis.data.go.kr/1471000/FoodNtrCpntDbInfo02`,
-> 요청 파라미터, `AMT_NUM1~157` 필드명)은 실제로 data.go.kr 페이지에 브라우저로 접속해서 API
-> 명세(Swagger) 화면을 직접 읽고 확인한 것. AMT_NUM 코드가 각각 무슨 영양소인지는 문서(엑셀)를
-> 브라우저로 못 열어봐서, 같은 API를 이미 구현해둔 오픈소스(ISC 라이선스) 프로젝트
-> [k-mfds-fooddb-mcp-server](https://github.com/slicequeue/k-mfds-fooddb-mcp-server)의
-> 매핑 코드로 교차 확인했음. 실제 API 호출 자체는 이 컨테이너 네트워크가 `apis.data.go.kr`을
-> 막고 있어서 (`host_not_allowed`) 여기선 못 했고, 대신 실제 응답 스키마를 그대로 흉내낸 mock으로
-> 요청 조립→응답 파싱→매핑→파일 저장 전체 흐름을 검증함. **진짜 키로 첫 호출은 네가 직접 해봐야 함.**
+> **검증 이력 (시점별로 구분)**
+> - 2026-08-20~21: 이 API 스펙(Base URL `apis.data.go.kr/1471000/FoodNtrCpntDbInfo02`, 요청 파라미터,
+>   `AMT_NUM1~157` 필드명)을 data.go.kr 페이지의 API 명세(Swagger)에서 직접 읽어 확인. AMT_NUM 코드의
+>   영양소 의미는 문서(엑셀)를 못 열어서 오픈소스
+>   [k-mfds-fooddb-mcp-server](https://github.com/slicequeue/k-mfds-fooddb-mcp-server)(ISC)의 매핑으로 교차 확인.
+>   이 시점의 스크립트 코드 흐름은 mock 응답으로 검증했다.
+> - 이후: 실제 인증키로 수집한 결과가 `src/data/staging/*.draft.json`(egg 20건, tofu 200건, tuna-can 200건)과
+>   운영 데이터(`sources[].checkedAt` 2026-08-20~21)에 남아 있다. 다만 당시 요청 조건(검색어/필터/페이지)과
+>   원본 응답은 기록되지 않았다. 지금 스크립트는 수집 후 검색어·카테고리·대분류·수집일(UTC)을 출력한다.
+> - 2026-12-16: 키 없이 https 엔드포인트가 401로 응답하는 것만 확인했다. 응답 구조(`items`가 배열/객체/`{item}`)는
+>   세 형태를 모두 받아주도록 만들었고 테스트로 고정했다. 실제 응답의 정확한 형태는 새 키로 한 번 더 확인할 것.
 
 ## 5. 배포 (Render) - 완료
 
@@ -112,8 +130,8 @@ GitHub repo([ksbsjh74-code/mart-compare-mcp](https://github.com/ksbsjh74-code/ma
 
 - 헬스체크: `https://mart-compare-mcp.onrender.com/health`
 - PlayMCP 등록용 엔드포인트: `https://mart-compare-mcp.onrender.com/mcp`
-- 환경변수는 Render 대시보드 Environment 탭에서 직접 관리 (`FOODSAFETY_API_KEY`만 등록해둠 -
-  ingest 스크립트는 로컬에서 돌리는 거라 사실 서버 런타임엔 필요 없음, 나중에 정리해도 됨)
+- 서버 런타임엔 환경변수가 필요 없다. 예전에 Render 대시보드에 등록해 둔 `FOODSAFETY_API_KEY`는
+  ingest(로컬 전용) 용도라 서버에는 불필요하니, 대시보드 Environment 탭에서 삭제해도 된다.
 - `main` 브랜치에 push하면 Render가 자동으로 재배포함
 - 무료 플랜은 트래픽 없으면 슬립 상태로 들어가고 첫 요청에 콜드스타트(수십 초)가 있을 수 있음 —
   실사용 트래픽이 생기면 유료 플랜(Starter, $7/월) 전환 고려
@@ -147,8 +165,8 @@ GitHub repo([ksbsjh74-code/mart-compare-mcp](https://github.com/ksbsjh74-code/ma
 - [x] 배포 후 헬스체크 타임아웃 버그 수정 + `/mcp` 실제 호출 검증 완료 (2026-08-25, 커밋 `d03db8c`)
 - [x] PlayMCP 등록 + 실제 채팅으로 3개 툴(list_categories/search_products/compare_products)
   전부 호출 테스트 완료 (2026-08-25, 심사 요청 제출함 - 심사 결과 대기 중). 테스트 중
-  포화지방산/트랜스지방산 데이터 품질 문제가 참치캔뿐 아니라 두부에도 있는 걸 추가로 확인함
-  (위 §3에 반영)
+  포화지방산/트랜스지방산 데이터 품질 문제를 확인함 (이후 재검증 결과 운영 두부 4개 제품 값 자체에는
+  모순이 없었음. 위 §3 참고)
 - [ ] egg 카테고리 재수집 (검색어 "달걀" 또는 FOOD_CAT1_NM 필터로 재시도)
 - [ ] (선택) 가격 실시간 조회 재도전 - 쿠팡파트너스 가입 심사 받고 시간당 10회 제한 감안한
   캐싱 구조로 붙이거나, 11번가 공식 문서를 직접 열어봐서 일반 상품검색 API 존재 여부 확인

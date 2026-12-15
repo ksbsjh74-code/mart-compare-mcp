@@ -1,11 +1,13 @@
 {
   "name": "mart-compare-mcp",
   "version": "0.1.0",
-  "description": "마트 제품 비교/추천 MCP 서버 - 스펙/인증은 큐레이션 DB, 가격/리뷰는 실시간 조회 (하이브리드)",
+  "description": "마트 제품 비교 MCP 서버 - 스펙/인증은 큐레이션 DB (가격/리뷰 실시간 조회는 현재 미지원)",
   "type": "module",
   "main": "dist/index.js",
   "scripts": {
-    "build": "tsc -p tsconfig.json && shx mkdir -p dist/data/products && shx cp src/data/products/*.json dist/data/products/",
+    "build": "shx rm -rf dist && tsc -p tsconfig.build.json && shx mkdir -p dist/data/products && shx cp src/data/products/*.json dist/data/products/",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "tsx --test \"src/tests/**/*.test.ts\"",
     "start": "node dist/index.js",
     "dev": "tsx watch src/index.ts",
     "ingest": "tsx src/scripts/ingestFoodSafetyKorea.ts"
@@ -13,7 +15,6 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.30.0",
     "dotenv": "^17.4.2",
-    "express": "^4.22.2",
     "zod": "^3.24.1"
   },
   "devDependencies": {
