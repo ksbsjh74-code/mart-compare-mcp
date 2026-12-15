@@ -6,6 +6,7 @@
  * - price/review는 매번 바뀌는 값 → 이 타입에는 필드만 정의하고, 실제 값은 실시간 조회 레이어(lib/liveData.ts)에서 채움
  * - 모든 사실 정보는 sources를 반드시 남긴다. 출처 없는 값은 넣지 않는다 (추측 금지).
  */
+import { z } from "zod";
 
 export type Country = "KR" | "JP";
 
@@ -47,10 +48,12 @@ export interface ProductSpec {
   /** 그 외 비교에 유의미한 특징 (제조공정, 살균방식 등) */
   notes?: string[];
   sources: Source[];
-  /** 이 스펙 레코드를 마지막으로 검증/갱신한 날짜 */
-  lastVerified: string;
+  /** 이 스펙 레코드를 사람이 마지막으로 검증/갱신한 날짜 (YYYY-MM-DD, UTC 기준). 아직 검증 전이면 생략 */
+  lastVerified?: string;
+  /** 자동 수집(ingest)된 날짜 (YYYY-MM-DD, UTC 기준) - 검증일과 다름 */
+  collectedAt?: string;
   /** true면 아직 출처 검증이 끝나지 않은 예시/플레이스홀더 데이터 - 실서비스 전 반드시 재확인 */
-  needsVerification?: boolean;
+  needsVerification: boolean;
 }
 
 /** 실시간 조회 결과 (가격/리뷰) - DB에 저장하지 않고 매 호출 시 채워서 합침 */
@@ -73,3 +76,33 @@ export interface LiveData {
 export interface ComparedProduct extends ProductSpec {
   live: LiveData | null;
 }
+
+/** 런타임 검증용 zod 스키마 - 위 인터페이스와 같은 구조 (JSON은 타입 단언만으로는 검증되지 않는다) */
+const dateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD 형식이어야 함");
+
+export const productSpecSchema = z
+  .object({
+    id: z.string().min(1),
+    name: z.string().min(1),
+    brand: z.string().min(1),
+    country: z.enum(["KR", "JP"]),
+    category: z.string().min(1),
+    origin: z.string().optional(),
+    certifications: z
+      .array(z.object({ authority: z.string(), result: z.string(), period: z.string().optional() }).strict())
+      .optional(),
+    nutrition: z.object({ basis: z.string(), values: z.record(z.string()) }).strict().optional(),
+    notes: z.array(z.string()).optional(),
+    sources: z.array(z.object({ title: z.string(), url: z.string(), checkedAt: dateStr }).strict()),
+    lastVerified: dateStr.optional(),
+    collectedAt: dateStr.optional(),
+    needsVerification: z.boolean(),
+  })
+  .strict()
+  .superRefine((p, ctx) => {
+    if (!p.needsVerification && p.sources.length === 0) {
+      ctx.addIssue({ code: "custom", message: "needsVerification=false 인 제품은 sources가 비어 있으면 안 됨" });
+    }
+  });
+
+export const productFileSchema = z.array(productSpecSchema);
