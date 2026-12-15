@@ -1,0 +1,122 @@
+{
+  "package.json": {
+    "mtime": 1797353467.2209606,
+    "seen": 1797353545.0959296,
+    "ast_hash": "29532ab02757084424b7d35ab2aef5d4",
+    "semantic_hash": ""
+  },
+  "render.yaml": {
+    "mtime": 1797353467.2209606,
+    "seen": 1797353545.0959368,
+    "ast_hash": "d6733a2e93c6d28ffe7387126cf06994",
+    "semantic_hash": ""
+  },
+  "src/data/products/canned-ham.json": {
+    "mtime": 1797353467.223664,
+    "seen": 1797353545.0959396,
+    "ast_hash": "45672abb5179a814a28cb6773bd6ec10",
+    "semantic_hash": ""
+  },
+  "src/data/products/milk.json": {
+    "mtime": 1797353467.2237167,
+    "seen": 1797353545.0959408,
+    "ast_hash": "cacb1d4c127e4260b1aefe787ec6beb8",
+    "semantic_hash": ""
+  },
+  "src/data/products/tofu.json": {
+    "mtime": 1797353467.2237167,
+    "seen": 1797353545.0959423,
+    "ast_hash": "5ce1065ed525538d0cc61fdecf3a1a16",
+    "semantic_hash": ""
+  },
+  "src/data/products/tuna-can.json": {
+    "mtime": 1797353467.2237167,
+    "seen": 1797353545.0959432,
+    "ast_hash": "3d931297a645b096a30d88fd08878b77",
+    "semantic_hash": ""
+  },
+  "src/data/products/water.json": {
+    "mtime": 1797353467.2237167,
+    "seen": 1797353545.0959446,
+    "ast_hash": "4fdf36522608047366de087634696330",
+    "semantic_hash": ""
+  },
+  "src/data/schema.ts": {
+    "mtime": 1797353467.2237167,
+    "seen": 1797353545.095946,
+    "ast_hash": "a94df031bbeb375387306a24078da94c",
+    "semantic_hash": ""
+  },
+  "src/data/staging/egg.draft.json": {
+    "mtime": 1797353467.2237167,
+    "seen": 1797353545.0959468,
+    "ast_hash": "9253e5c9a2b4ca3ee4489b69f3642cf3",
+    "semantic_hash": ""
+  },
+  "src/data/staging/tofu.draft.json": {
+    "mtime": 1797353467.2240024,
+    "seen": 1797353545.0959475,
+    "ast_hash": "679f8bde26f4912aac3f8896689b1ed2",
+    "semantic_hash": ""
+  },
+  "src/data/staging/tuna-can.draft.json": {
+    "mtime": 1797353467.2240024,
+    "seen": 1797353545.0959487,
+    "ast_hash": "406e1ba9c419f1c2e61ed9be3348a323",
+    "semantic_hash": ""
+  },
+  "src/index.ts": {
+    "mtime": 1797353467.2240024,
+    "seen": 1797353545.09595,
+    "ast_hash": "0bad912e6174459f98fd16822a9d8674",
+    "semantic_hash": ""
+  },
+  "src/lib/liveData.ts": {
+    "mtime": 1797353467.2240024,
+    "seen": 1797353545.0959506,
+    "ast_hash": "d7c2577ab67b74de3f22f3cf544b94e0",
+    "semantic_hash": ""
+  },
+  "src/lib/loadProducts.ts": {
+    "mtime": 1797353467.2247956,
+    "seen": 1797353545.0959518,
+    "ast_hash": "76c243c67db493e8625f0f7fd6b60a60",
+    "semantic_hash": ""
+  },
+  "src/scripts/ingestFoodSafetyKorea.ts": {
+    "mtime": 1797353467.2247956,
+    "seen": 1797353545.095953,
+    "ast_hash": "df7bc1610abd863ebf4cc7b603c48cdb",
+    "semantic_hash": ""
+  },
+  "src/server.ts": {
+    "mtime": 1797353467.2247956,
+    "seen": 1797353545.0959537,
+    "ast_hash": "4abc2183afc8180d5ceecbd1a0d57840",
+    "semantic_hash": ""
+  },
+  "src/tools/compareProducts.ts": {
+    "mtime": 1797353467.2247956,
+    "seen": 1797353545.0959742,
+    "ast_hash": "cb3ece584171cc24982747542ba314a8",
+    "semantic_hash": ""
+  },
+  "tsconfig.json": {
+    "mtime": 1797353467.2247956,
+    "seen": 1797353545.0959764,
+    "ast_hash": "dc8d9750af75f57baa2bac862654c397",
+    "semantic_hash": ""
+  },
+  "README.md": {
+    "mtime": 1797353467.2209606,
+    "seen": 1797353545.0959778,
+    "ast_hash": "369a3a54929c102a455e419b1640d79f",
+    "semantic_hash": ""
+  },
+  "package-lock.json": {
+    "mtime": 1797353467.2209606,
+    "seen": 1797353545.095979,
+    "ast_hash": "59e3de579b830cf7e199d65ed9b95fbe",
+    "semantic_hash": ""
+  }
+}
